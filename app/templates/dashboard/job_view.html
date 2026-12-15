@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job details · JobPulse</title>
+  <link rel="stylesheet" href="/static/css/onboarding.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/job-detail.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard">JobPulse</a>
+    <nav>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/profile">Profile</a>
+      <button id="signout-button" class="button-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main class="app-page narrow-page">
+    <a class="back-link" href="/dashboard">← Back to jobs</a>
+    <p id="job-message" class="form-message" role="status">Loading job…</p>
+    <article id="job-detail" class="panel job-detail" hidden>
+      <p id="job-company" class="eyebrow"></p>
+      <h1 id="job-title"></h1>
+      <p id="job-meta" class="job-meta"></p>
+      <div class="job-detail-actions">
+        <a id="apply-link" class="primary-link" href="#" target="_blank" rel="noopener noreferrer">View application</a>
+        <button id="save-job-button" class="button-secondary" type="button">Save job</button>
+      </div>
+      <h2>Job description</h2>
+      <div id="job-description" class="job-description"></div>
+    </article>
+  </main>
+</body>
+</html>

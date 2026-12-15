@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+
 from app.main import app
 
 client = TestClient(app)
@@ -15,9 +16,9 @@ def test_jobs_endpoint():
 def test_home_endpoint():
     response = client.get("/")
     assert response.status_code == 200
-    data = response.json()
-    assert data["message"] == "welcome to JobPulse"
-    assert data["status"] == "success"
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Discover your next opportunity" in response.text
+    assert 'href="/signup"' in response.text
 
 def test_health_check_endpoint():
     response = client.get("/health")

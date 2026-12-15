@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications · JobPulse</title>
+  <link rel="stylesheet" href="/static/css/onboarding.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/notifications.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard">JobPulse</a>
+    <nav>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/onboarding">Preferences</a>
+      <a href="/profile">Profile</a>
+      <button id="signout-button" class="button-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main class="app-page narrow-page">
+    <section class="intro">
+      <p class="eyebrow">UPDATES</p>
+      <h1>Notifications</h1>
+      <p>Keep track of updates related to your JobPulse account.</p>
+    </section>
+    <p id="notifications-message" class="form-message" role="status">Loading notifications…</p>
+    <div id="notifications-list" class="notification-list"></div>
+  </main>
+</body>
+</html>

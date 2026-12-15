@@ -1,28 +1,43 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.dependency import get_user_repository
+from app.api.dependency import get_auth_service, get_current_user, get_user_repository
+from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
     EmailUpdate,
     PasswordUpdate,
-    UserCreate,
+    UsernameUpdate,
     UserEnvelope,
     UserResponse,
     UsersEnvelope,
-    UsernameUpdate,
 )
+from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+def ensure_self_or_admin(current_user: User, user_id: int) -> None:
+    if not current_user.is_admin and current_user.id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied",
+        )
+
+
 # Use collection/resource routes rather than action names in the URL.
+@router.get("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def get_current_user_details(
+    current_user: User = Depends(get_current_user),
+) -> UserResponse:
+    return UserResponse.model_validate(current_user)
+
+
 @router.get("/", response_model=UsersEnvelope, status_code=status.HTTP_200_OK)
 def get_all_users(
-    admin_name: str,
-    admin_password: str,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
 ) -> UsersEnvelope:
-    if not admin_name == "admin" or not admin_password == "admin123":
+    if not current_user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied",
@@ -42,8 +57,10 @@ def get_all_users(
 )
 def get_user(
     user_id: int,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
 ) -> UserEnvelope:
+    ensure_self_or_admin(current_user, user_id)
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(
@@ -57,31 +74,6 @@ def get_user(
     )
 
 
-@router.post(
-    "/",
-    response_model=UserEnvelope,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_user(
-    user: UserCreate,
-    repository: UserRepository = Depends(get_user_repository),
-) -> UserEnvelope:
-    existing_user = repository.get_user_by_email(user.email)
-    if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already exists",
-        )
-
-    new_user = repository.create_user(
-        user.username,
-        user.email,
-        user.password,
-    )
-    return UserEnvelope(
-        message="User created successfully",
-        user=UserResponse.model_validate(new_user),
-    )
 
 
 @router.patch(
@@ -92,8 +84,10 @@ def create_user(
 def update_username(
     user_id: int,
     update: UsernameUpdate,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
 ) -> UserEnvelope:
+    ensure_self_or_admin(current_user, user_id)
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(
@@ -116,8 +110,10 @@ def update_username(
 def update_email(
     user_id: int,
     update: EmailUpdate,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
 ) -> UserEnvelope:
+    ensure_self_or_admin(current_user, user_id)
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(
@@ -148,8 +144,11 @@ def update_email(
 def update_password(
     user_id: int,
     update: PasswordUpdate,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
+    auth_service: AuthService = Depends(get_auth_service),
 ) -> UserEnvelope:
+    ensure_self_or_admin(current_user, user_id)
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(
@@ -157,17 +156,28 @@ def update_password(
             detail="User not found",
         )
 
-    if user.hashed_password != update.old_hashed_password:
+    from app.core.security import hash_password, verify_password
+
+    if not verify_password(update.current_password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Old password does not match",
         )
+    if not auth_service.verify_otp(
+        str(user.email),
+        update.otp,
+        "password_reset",
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset code",
+        )
 
     updated_user = repository.update_password(
         user,
-        update.old_hashed_password,
-        update.new_hashed_password,
+        hash_password(update.new_password),
     )
+    auth_service.auth_repository.revoke_all_for_user(user.id)
     return UserEnvelope(
         message="Password updated successfully",
         user=UserResponse.model_validate(updated_user),
@@ -181,8 +191,10 @@ def update_password(
 )
 def delete_user(
     user_id: int,
+    current_user: User = Depends(get_current_user),
     repository: UserRepository = Depends(get_user_repository),
 ) -> UserEnvelope:
+    ensure_self_or_admin(current_user, user_id)
     user = repository.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(

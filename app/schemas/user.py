@@ -1,5 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserCreate(BaseModel):
@@ -17,8 +18,9 @@ class EmailUpdate(BaseModel):
 
 
 class PasswordUpdate(BaseModel):
-    old_hashed_password: str
-    new_hashed_password: str
+    current_password: str = Field(..., min_length=8)
+    new_password: str = Field(..., min_length=8)
+    otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
 class UserResponse(BaseModel):

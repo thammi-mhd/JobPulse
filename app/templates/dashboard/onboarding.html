@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up your job search · JobPulse</title>
+  <link rel="stylesheet" href="/static/css/onboarding.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/onboarding.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">JobPulse</a>
+    <nav>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/profile">Profile</a>
+      <button id="signout-button" class="button-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main class="onboarding">
+    <div class="step-indicator" aria-label="Onboarding progress">
+      <span class="step-dot active" data-step-dot="1">1</span><span class="step-line"></span>
+      <span class="step-dot" data-step-dot="2">2</span><span class="step-line"></span>
+      <span class="step-dot" data-step-dot="3">3</span>
+    </div>
+    <p id="save-message" class="form-message" role="status"></p>
+
+    <section id="preferences-step" class="wizard-step">
+      <section class="intro">
+        <p class="eyebrow">STEP 1 · YOUR JOB SEARCH</p>
+        <h1>What kind of role are you looking for?</h1>
+        <p>Tell us which roles, skills, and locations match your next move. You can update these any time.</p>
+      </section>
+      <form id="preferences-form">
+        <section class="panel">
+          <h2>Your preferences</h2>
+          <div class="form-grid">
+            <div class="field full-width">
+              <label for="desired-roles">Job titles or roles</label>
+              <input id="desired-roles" placeholder="Software Engineer, Product Designer">
+              <small>Separate multiple roles with commas.</small>
+            </div>
+            <div class="field full-width">
+              <label for="skills">Skills or technologies</label>
+              <input id="skills" placeholder="Python, React, project management">
+              <small>Separate multiple skills with commas.</small>
+            </div>
+            <div class="field">
+              <label for="locations">Locations</label>
+              <input id="locations" placeholder="Remote, Bengaluru, London">
+              <small>Separate multiple locations with commas.</small>
+            </div>
+            <div class="field">
+              <label for="employment-types">Employment types</label>
+              <input id="employment-types" placeholder="Full-time, Contract">
+            </div>
+            <div class="field">
+              <label for="minimum-salary">Minimum annual salary</label>
+              <input id="minimum-salary" type="number" min="0" step="1" placeholder="Optional">
+            </div>
+            <label class="check-row field" for="remote-only">
+              <input id="remote-only" type="checkbox">
+              <span>Only show remote roles when possible</span>
+            </label>
+          </div>
+        </section>
+        <div class="save-row">
+          <span></span>
+          <button type="submit">Continue</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="monitor-step" class="wizard-step" hidden>
+      <section class="intro">
+        <p class="eyebrow">STEP 2 · OPTIONAL COMPANY MONITORING</p>
+        <h1>Keep an eye on companies you like?</h1>
+        <p>Choose whether you want JobPulse to include openings from company job boards. This feature is free during development.</p>
+      </section>
+      <section class="panel">
+        <fieldset class="choice-fieldset">
+          <legend>Would you like to monitor companies?</legend>
+          <label class="choice-row"><input type="radio" name="monitor-choice" value="yes"><span>Yes, show me jobs from selected companies</span></label>
+          <label class="choice-row"><input type="radio" name="monitor-choice" value="no" checked><span>No, use my job preferences only</span></label>
+        </fieldset>
+        <div id="company-options" hidden>
+          <div class="notice">
+            Automatic monitoring is available only for configured Greenhouse, Lever, and Ashby sources. Other companies can be requested and will remain “awaiting setup.” We validate the URL format and host only; JobPulse does not visit the URL or scrape arbitrary websites. A Redis-backed worker and configured source are required for updates.
+          </div>
+          <label class="field search-field" for="company-search">
+            <span>Find a configured company</span>
+            <input id="company-search" type="search" placeholder="Search companies">
+          </label>
+          <div id="company-list" class="company-list" aria-live="polite">
+            <p>Loading companies…</p>
+          </div>
+          <div class="add-company">
+            <h2>Request another company</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="new-company-name">Company name</label>
+                <input id="new-company-name" maxlength="150" placeholder="Example Company">
+              </div>
+              <div class="field">
+                <label for="new-company-website">Company website</label>
+                <input id="new-company-website" type="url" placeholder="https://example.com">
+              </div>
+            </div>
+            <button id="add-company-button" class="button-secondary" type="button">Validate URL and add</button>
+            <p id="url-message" class="form-message" role="status"></p>
+            <div id="custom-company-list" class="custom-company-list"></div>
+          </div>
+        </div>
+      </section>
+      <div class="save-row">
+        <button id="back-to-preferences" class="button-secondary" type="button">Back</button>
+        <button id="save-preferences-button" type="button">Save and continue</button>
+      </div>
+    </section>
+
+    <section id="payment-step" class="wizard-step" hidden>
+      <section class="intro">
+        <p class="eyebrow">STEP 3 · ALL SET</p>
+        <h1>Your job search is ready.</h1>
+        <p id="setup-summary">Your preferences have been saved.</p>
+      </section>
+      <section class="panel">
+        <h2>Company monitoring checkout</h2>
+        <div class="notice notice-neutral">
+          Payments are not implemented yet. Monitoring is currently free, and no card details or payment will be collected.
+        </div>
+        <button class="button-secondary" type="button" disabled>Checkout coming soon</button>
+      </section>
+      <div class="save-row">
+        <a class="secondary-link" href="/profile">Finish profile later</a>
+        <a id="open-dashboard" class="primary-link" href="/dashboard">Continue free to dashboard</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

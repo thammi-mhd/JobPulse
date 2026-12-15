@@ -183,19 +183,87 @@ DB_PASSWORD=your_password
 
 Do not commit your `.env` file or expose database credentials.
 
-### 5. Run the application
+### 5. Run with Docker and your local PostgreSQL
+
+On macOS, the Docker API container connects to PostgreSQL on your computer through
+`host.docker.internal`. The Compose setup reads the database name, user, password,
+and port from `.env`; keep `DB_HOST=localhost` there for running the app directly
+on your computer.
 
 ```bash
+docker compose up --build -d
+docker compose exec api alembic upgrade head
+```
+
+By default, this starts the API and Redis, not another PostgreSQL server. The
+optional `docker-db` Compose profile starts the separate Docker database but
+does not switch the API to use it.
+See [project-explanation.txt](./project-explanation.txt) for how the database,
+Alembic, and request flow fit together.
+
+### 6. Run the application without Docker
+
+Redis must be running for sign-in rate limiting and background company monitoring.
+On macOS with Homebrew, start it with:
+
+```bash
+brew services start redis
+```
+
+In separate terminals (with the virtual environment activated), run the API,
+Celery worker, and Celery beat scheduler:
+
+```bash
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+```bash
+celery -A app.workers.celery_app.celery_app worker --loglevel=INFO
+```
+
+```bash
+celery -A app.workers.celery_app.celery_app beat --loglevel=INFO
+```
+
+### 7. Run tests
+
+Open the browser signup flow and set your job preferences:
+
+- Sign up: `http://127.0.0.1:8000/signup`
+- Sign in: `http://127.0.0.1:8000/login`
+- Preferences: `http://127.0.0.1:8000/onboarding`
+
+The onboarding form stores desired job titles, locations, employment types,
+skills, salary preference, and optional company-monitoring choices. Salary-based
+filtering is not yet available because collected job records do not currently
+include salary data. The dashboard shows recommendations, collected jobs, and
+saved jobs; profile settings include password reset by email OTP.
+
+Monitoring is free during development; checkout is a disabled placeholder and
+does not collect payment. Automatic collection only works for companies with
+a configured Greenhouse, Lever, or Ashby job-board source. Other companies
+remain in `awaiting_setup`. When a company URL is entered, JobPulse validates
+its HTTPS format and host without making a network request. This does not verify
+the site is reachable or supported. Redis, the Celery worker, and Celery beat
+must be running for scheduled collection. The worker checks opted-in sources
+hourly. Password reset email requires SMTP configuration.
+
+Pages:
+
+- Home: `http://127.0.0.1:8000/`
+- Sign up: `http://127.0.0.1:8000/signup`
+- Sign in: `http://127.0.0.1:8000/login`
+- Preferences and company monitoring: `http://127.0.0.1:8000/onboarding`
+- Job dashboard: `http://127.0.0.1:8000/dashboard`
+- Profile and password settings: `http://127.0.0.1:8000/profile`
+- Notifications: `http://127.0.0.1:8000/notifications`
+
 Open the API documentation:
 
-- Application: `http://127.0.0.1:8000`
+- Application home: `http://127.0.0.1:8000/`
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - Health Check: `http://127.0.0.1:8000/health`
-
-### 6. Run tests
 
 ```bash
 pytest -v

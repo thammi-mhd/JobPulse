@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your profile · JobPulse</title>
+  <link rel="stylesheet" href="/static/css/onboarding.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/profile.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard">JobPulse</a>
+    <nav>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/onboarding">Preferences</a>
+      <a href="/notifications">Notifications</a>
+      <button id="signout-button" class="button-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main class="app-page narrow-page">
+    <section class="intro">
+      <p class="eyebrow">ACCOUNT SETTINGS</p>
+      <h1>Your profile</h1>
+      <p>Update your profile information and manage your password securely.</p>
+    </section>
+    <section class="panel">
+      <h2>Professional profile</h2>
+      <form id="profile-form" class="form-grid">
+        <div class="field full-width">
+          <label for="username">Name</label>
+          <input id="username" required maxlength="50">
+        </div>
+        <div class="field">
+          <label for="headline">Professional headline</label>
+          <input id="headline" maxlength="255" placeholder="Software Engineer">
+        </div>
+        <div class="field">
+          <label for="profile-location">Location</label>
+          <input id="profile-location" maxlength="255" placeholder="City, country">
+        </div>
+        <div class="field">
+          <label for="years-experience">Years of experience</label>
+          <input id="years-experience" type="number" min="0" max="80">
+        </div>
+        <div class="field">
+          <label for="profile-website">Portfolio website (optional)</label>
+          <input id="profile-website" type="url" maxlength="500">
+        </div>
+        <div class="field full-width">
+          <label for="summary">Professional summary</label>
+          <textarea id="summary" rows="5"></textarea>
+        </div>
+        <div class="save-row full-width">
+          <p id="profile-message" class="form-message" role="status"></p>
+          <button type="submit">Save profile</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Password security</h2>
+      <p>Request a one-time code to your registered email, then use it to set a new password.</p>
+      <form id="otp-request-form">
+        <label for="account-email">Account email</label>
+        <input id="account-email" type="email" readonly>
+        <button type="submit">Send password reset code</button>
+        <p id="otp-message" class="form-message" role="status"></p>
+      </form>
+      <form id="password-reset-form" hidden>
+        <label for="otp">One-time code</label>
+        <input id="otp" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" minlength="12" autocomplete="new-password" required>
+        <button type="submit">Reset password</button>
+        <p id="password-message" class="form-message" role="status"></p>
+      </form>
+    </section>
+    <section class="panel account-links">
+      <h2>Job search settings</h2>
+      <p>Edit your roles, skills, locations, and company monitoring.</p>
+      <a class="secondary-link" href="/onboarding">Edit job preferences</a>
+    </section>
+  </main>
+</body>
+</html>

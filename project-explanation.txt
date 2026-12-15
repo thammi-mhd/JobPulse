@@ -1,0 +1,235 @@
+JobPulse project and database guide
+====================================
+
+This note explains how the current code is connected, why it is split into
+folders, how Alembic fits in, and what was changed to fix the Docker database
+and create-user error.
+
+
+1. What was broken and what changed
+-----------------------------------
+
+The default Docker Compose setup started a PostgreSQL container with its own
+database named "jobpulse_docker". The API container used DB_HOST=db, so it
+connected to that separate database instead of the PostgreSQL server running
+on the Mac.
+
+I checked the actual database schemas without reading any user records:
+
+- The Docker database had no public tables.
+- The local PostgreSQL database had the "users" table and an Alembic version
+  record.
+- The API log for POST /api/v1/users/ showed:
+  relation "users" does not exist
+
+The create-user code first queries "users" to check for a duplicate email.
+Since the Docker database did not have that table, PostgreSQL returned an
+error and FastAPI returned HTTP 500 before a user could be created.
+
+The changes made:
+
+- The default API container now connects to the Mac's PostgreSQL server using
+  host.docker.internal. Database name, user, password, and port come from the
+  existing root .env file. The .env file itself was not changed or copied.
+- The separate Docker PostgreSQL service is now opt-in under the "docker-db"
+  profile. Its named volume is still defined; I did not remove the service's
+  container data or volume.
+- The initial Alembic revision now creates and drops the users table with the
+  same columns and index as the User model. It was previously an empty
+  migration.
+
+The already-running local database was not changed by this code edit. It already
+has the users table and is marked at this initial Alembic revision, so running
+"alembic upgrade head" against it will not recreate that table.
+
+
+2. Which database is used
+-------------------------
+
+When the app runs directly on the Mac:
+
+    .env DB_HOST=localhost -> local PostgreSQL on port 5432
+
+When the API runs in Docker:
+
+    API DB_HOST=host.docker.internal -> PostgreSQL on the Mac
+
+Compose overrides DB_HOST inside the API container because "localhost" inside a
+container means that container itself, not the Mac. Compose takes DB_PORT,
+DB_NAME, DB_USER, and DB_PASSWORD from the root .env. Keep credentials private;
+do not paste them into source code or commit .env.
+
+The default command is:
+
+    docker compose up --build -d
+
+It starts the API and Redis. It does not start another PostgreSQL server. The
+old Docker database container is currently stopped, and its volume remains in
+place. It can be started as an opt-in service:
+
+    docker compose --profile docker-db up -d db
+
+Starting that optional service does not switch the API to it; the API still
+uses the local PostgreSQL database. Stopping the optional service does not
+delete its volume. Avoid "docker compose down -v": the "-v" option removes
+named volumes and can erase the Docker database contents.
+
+The host PostgreSQL server must be running and reachable by Docker on the
+configured port. The app expects the local DB credentials in .env to have
+permission to use the configured database and its schema.
+
+
+3. How a create-user request flows
+----------------------------------
+
+The current route is POST /api/v1/users/ (the slash at the end is part of the
+registered route).
+
+1. app/main.py creates the FastAPI app and mounts the versioned API router at
+   /api/v1.
+2. app/api/v1/router.py registers the jobs and users routers.
+3. app/api/v1/endpoints/users.py receives the request and validates its JSON
+   body with UserCreate from app/schemas/user.py.
+4. get_user_repository in app/api/dependency.py asks FastAPI for a database
+   session by calling get_db in app/core/database.py.
+5. The endpoint asks UserRepository whether that email already exists.
+6. app/repositories/user_repository.py runs the SQLAlchemy query against the
+   User model in app/models/user.py.
+7. If the email is new, the repository inserts the row, commits the transaction,
+   refreshes it from PostgreSQL, and returns it.
+8. The endpoint shapes the result as UserEnvelope/UserResponse and FastAPI
+   serializes the response.
+
+In short:
+
+    HTTP request -> router -> endpoint -> dependency/session
+                 -> repository -> SQLAlchemy model -> PostgreSQL
+                 -> response schema -> HTTP response
+
+An HTTP 500 means the server hit an unexpected error. In this case it was not
+bad JSON or a failed network connection: PostgreSQL was reachable, but the
+database selected by Docker had no "users" table.
+
+
+4. Alembic: what it does and how to use it
+------------------------------------------
+
+Alembic manages database schema changes over time. It does not store user data
+and it does not automatically run just because the FastAPI app starts.
+
+Key files:
+
+- alembic.ini points Alembic at the "migrations" folder.
+- migrations/env.py loads the SQLAlchemy engine and model metadata, then runs
+  migrations against the database selected by the DB_* settings.
+- migrations/versions/7076ccc73087_baseline_users_table.py is the initial
+  revision. It now creates the users table and its index on a fresh database.
+- app/models/user.py describes the User table to SQLAlchemy when the app runs.
+
+To apply pending migrations to the database selected by your environment:
+
+    # Running on the Mac; uses DB_HOST=localhost from .env
+    alembic upgrade head
+
+    # Running inside Docker; Compose supplies DB_HOST=host.docker.internal
+    docker compose exec api alembic upgrade head
+
+Useful read-only inspection commands:
+
+    alembic current
+    alembic history
+
+For a future model/schema change, create a revision, review it, and then apply
+it:
+
+    alembic revision --autogenerate -m "describe the schema change"
+    alembic upgrade head
+
+Autogenerate is a draft, not a guarantee: review the generated migration before
+applying it. Do not use "alembic downgrade" as routine cleanup; a downgrade may
+drop tables or columns and destroy data. Keep migration history in step with
+model changes.
+
+The existing local database already has an Alembic version record for the
+initial revision and a users table. The corrected initial migration is for
+fresh databases; it will not be rerun on this already-versioned local database.
+
+
+5. Why the project is split into files
+--------------------------------------
+
+Each layer has one main responsibility so HTTP details, business rules, database
+queries, and database table definitions do not all live in one large file.
+
+- app/main.py: constructs the FastAPI application and mounts routers.
+- app/api/v1/endpoints/: HTTP routes. They parse requests, call dependencies,
+  choose status codes, and shape responses.
+- app/api/dependency.py: connects API handlers to reusable dependencies such as
+  UserRepository.
+- app/schemas/: Pydantic request/response validation and serialization. These
+  are API data shapes, not database tables.
+- app/services/: intended location for business workflows. These files are
+  currently empty placeholders.
+- app/repositories/: database query and persistence code.
+- app/models/: SQLAlchemy table mappings, including User.
+- app/core/database.py: reads DB_* settings, builds the SQLAlchemy engine,
+  creates sessions, and supplies the get_db dependency.
+- app/core/: shared configuration, security, and exception-related code.
+- app/integrations/: intended location for job-source adapters such as Ashby,
+  Greenhouse, and Lever. These files are currently empty placeholders.
+- app/ml/: resume, skill, embedding, classification, and matching components.
+- app/workers/: intended location for Celery background-task modules. These
+  files are currently empty placeholders.
+- app/templates/, app/static/: server-rendered HTML templates, stylesheets,
+  images, and browser JavaScript.
+- migrations/: Alembic environment and versioned schema changes.
+- scripts/: manual development/administration scripts.
+- tests/: automated checks.
+- docker-compose.yml: local API, Redis, and optional PostgreSQL containers.
+- dockerfile: builds the Python API image.
+- requirements.txt: Python package dependencies.
+
+The planned job-processing flow is broadly:
+
+    job-source integrations -> monitoring/normalization services
+      -> repositories/models -> PostgreSQL
+      -> matching services -> API/web interface
+
+That end-to-end job-processing flow is not implemented yet. The currently
+mounted API router only registers the jobs and users routers. Although there
+are endpoint, model, and ML files for other features, the integration, service,
+and worker files are currently empty, and those other endpoint routers are not
+registered in the main API router.
+
+For the create-user path specifically, the endpoint currently calls the
+repository directly rather than going through an auth service. That is why the
+request-flow list above names the actual current call chain rather than only
+the intended layered architecture.
+
+
+6. Useful run/check commands
+----------------------------
+
+    # Start/rebuild the API and Redis, using local PostgreSQL
+    docker compose up --build -d
+
+    # Apply pending Alembic migrations from inside the API container
+    docker compose exec api alembic upgrade head
+
+    # Follow API logs
+    docker compose logs -f api
+
+    # Open API docs
+    # http://localhost:8000/docs
+
+    # Create a user using POST /api/v1/users/ with JSON:
+    # {"username":"example","email":"example@example.com","password":"..."}
+
+The request body requires a username (1-50 characters), a valid email address,
+and a password at least 8 characters long. The endpoint is POST /api/v1/users/.
+
+Important existing limitation: the current create-user code passes the supplied
+password into a column named hashed_password without hashing it. This did not
+cause the missing-table 500, and it was not changed as part of the database
+connection/migration fix. Do not use this password handling for a production
+deployment; it needs a coordinated authentication change before then.

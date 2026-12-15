@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create your JobPulse account</title>
+  <link rel="stylesheet" href="/static/css/onboarding.css">
+  <script src="/static/js/auth.js" defer></script>
+</head>
+<body>
+  <main class="auth-card">
+    <a class="brand" href="/signup">JobPulse</a>
+    <h1>Find your next opportunity</h1>
+    <p>Create an account, then tell us what roles and companies to watch.</p>
+    <form id="signup-form">
+      <label for="username">Name</label>
+      <input id="username" name="username" autocomplete="name" required maxlength="50">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="submit">Create account</button>
+      <p class="form-message" id="signup-message" role="status"></p>
+    </form>
+    <p class="auth-switch">Already registered? <a href="/login">Sign in</a></p>
+  </main>
+</body>
+</html>

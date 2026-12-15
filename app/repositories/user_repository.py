@@ -32,15 +32,18 @@ class UserRepository:
         self.db.commit()
         self.db.refresh(user)
         return user
+    
 
-    def update_password(self, user: User, old_password: str,  new_hashed_password: str) -> User:
-        if user.hashed_password != old_password:
-            raise ValueError("Old password does not match")
+    def update_password(self, user: User, new_hashed_password: str) -> User:
+
         user.hashed_password = new_hashed_password
+
         self.db.commit()
         self.db.refresh(user)
+
         return user
 
+    
     def delete_user(self, user: User) -> None:
         self.db.delete(user)
         self.db.commit()
@@ -49,3 +52,9 @@ class UserRepository:
         statement = select(User)
         result = self.db.execute(statement).scalars().all()
         return result
+
+    def update_verified(self, user: User) -> User:
+        user.is_verified = True
+        self.db.commit()
+        self.db.refresh(user)
+        return user
